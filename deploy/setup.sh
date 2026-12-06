@@ -7,10 +7,12 @@ sed "s/\.g2\.usions\.com/.$SRV.usions.com/" $SLUG.caddy | sudo tee $B/sites/$SLU
 sudo cp $SLUG.yml  $B/games/$SLUG.yml
 sudo cp $SLUG.conf $B/autodeploy/$SLUG.conf
 sudo touch $B/env/$SLUG.env && sudo chmod 600 $B/env/$SLUG.env
-sudo docker compose -f $B/games/$SLUG.yml up -d
+# own compose project name, like bin/autodeploy.sh (every game's service is called "app")
+sudo docker compose -p game-$SLUG -f $B/games/$SLUG.yml up -d
 sudo docker exec edge-caddy caddy validate --config /etc/caddy/Caddyfile
 sudo docker exec edge-caddy caddy reload   --config /etc/caddy/Caddyfile   # reload only, never restart
 sudo systemctl enable --now usion-autodeploy@$SLUG.timer
-echo "$(date -u +%FT%TZ) $SLUG image first-deploy manual" | sudo tee -a $B/releases.log
-sleep 5; wget -qO- http://127.0.0.1/health -S --header "Host: $SLUG.$SRV.usions.com" 2>&1 | tail -3 || true
+REV=$(sudo docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' game-$SLUG)
+echo "$(date -u +%FT%TZ) $SLUG image $REV manual-first-deploy" | sudo tee -a $B/releases.log
+sleep 5; sudo docker exec game-$SLUG wget -qO- http://127.0.0.1:8080/health; echo
 echo "Open https://$SLUG.$SRV.usions.com"
