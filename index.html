@@ -85,6 +85,8 @@ h1{font-size:clamp(38px,10vw,52px);line-height:1.05;margin:0;font-weight:900;tex
 .stars{display:flex;justify-content:center;gap:6px;margin:14px 0 4px}
 .stars svg{width:54px;height:54px}
 .card .row{display:grid;gap:10px}
+.shr{display:flex;gap:8px;margin-bottom:10px}.shr[hidden]{display:none}
+.shr .big{font-size:16px;min-height:50px;padding:10px 12px;gap:8px}.shr svg{width:20px;height:20px;flex:none}
 .lvcard{max-width:460px;display:flex;flex-direction:column;max-height:min(720px,92dvh);padding:18px 14px 14px}
 .lvcard h3{font-size:24px;margin-bottom:8px}
 .lvs{overflow-y:auto;flex:1;padding:2px 6px 8px;text-align:left}
@@ -146,6 +148,11 @@ h1{font-size:clamp(38px,10vw,52px);line-height:1.05;margin:0;font-weight:900;tex
     <h3 id="wTitle">Гайхалтай!</h3>
     <div class="stars" id="wStars"></div>
     <p id="wInfo"></p>
+    <div class="shr" id="wShare" hidden>
+      <button class="big out" id="shStory" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="3 2.6"/><path d="M12 8v8M8 12h8"/></svg>Story</button>
+      <button class="big out" id="shFeed" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>Пост</button>
+      <button class="big out" id="shLink" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 3v12M7 8l5-5 5 5"/></svg>Илгээх</button>
+    </div>
     <div class="row">
       <button class="big y" id="wNext">Дараагийнх</button>
       <button class="big out" id="wHome">Үеүүд</button>
@@ -490,11 +497,10 @@ function hint(){
   if(G.hints<FREE_HINTS){giveHint();return}
   buyHint();
 }
-let usionReady=false;
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
 async function buyHint(){
   const w=window.Usion&&window.Usion.wallet;
-  if(!w||!w.requestPayment||!(usionReady||window.ReactNativeWebView||window.parent!==window)){toast('Төлбөртэй сануулга Usion апп дотор ажиллана');return}
+  if(!w||!w.requestPayment||!(window.usionReady||window.ReactNativeWebView||window.parent!==window)){toast('Төлбөртэй сануулга Usion апп дотор ажиллана');return}
   const game=G;game.buying=true;refresh();toast('Төлбөр хийж байна…',0);
   try{
     const uid=String((window.Usion.user&&window.Usion.user.getId&&window.Usion.user.getId())||'anon');
@@ -517,7 +523,7 @@ function win(){
   $('#wStars').innerHTML=[1,2,3].map(k=>star(k<=s)).join('');
   $('#wTitle').textContent=G.pz.P.boss?'Сорилт давлаа!':s===3?'Төгс!':s===2?'Гайхалтай!':'Давлаа!';
   $('#wInfo').textContent=`№${G.n} · ${fmt(secs)} · алдаа ${G.miss} · сануулга ${G.hints}`;
-  G.sel=null;paint();
+  G.sel=null;paint();G.res={n:G.n,secs,s,miss:G.miss,hints:G.hints,boss:G.pz.P.boss};showShare();
   setTimeout(()=>{$('#winOv').hidden=false;$('#wNext').focus();confetti()},500);
 }
 function confetti(){
@@ -547,11 +553,72 @@ document.addEventListener('keydown',e=>{
 });
 renderHome();
 {const n=urlLevel();if(n)start(n)}
+
+// ---- Usion: sharing a result and opening a shared level ----
+const U=()=>window.usionReady&&window.Usion?window.Usion:null;
+const can=f=>{try{const u=U();return !!(u&&typeof u[f]==='function'&&u[f]())}catch(e){return false}};
+function showShare(){
+  const u=U(),st=can('canShareToUsionsStory'),fd=can('canShareToFeed'),ln=!!(u&&typeof u.shareLink==='function');
+  $('#shStory').hidden=!st;$('#shFeed').hidden=!fd;$('#shLink').hidden=!ln;$('#wShare').hidden=!(st||fd||ln);
+}
+function shareText(r){return `${r.boss?'Сорилт ':''}№${r.n} үеийг ${fmt(r.secs)}-д давлаа ${'★'.repeat(r.s)} Чи чадах уу?`}
+function resultImage(r){
+  const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+  const F='Nunito,system-ui,sans-serif';
+  x.fillStyle='#101216';x.fillRect(0,0,W,H);
+  x.fillStyle='#ffd21f';x.fillRect(0,0,W,18);
+  x.textAlign='center';x.textBaseline='middle';
+  x.fillStyle='#9aa2ae';x.font=`800 44px ${F}`;x.fillText('ТООНЫ СҮЛЖЭЭ',W/2,96);
+  x.fillStyle='#f1f3f6';x.font=`900 120px ${F}`;x.fillText('№'+r.n,W/2,210);
+  x.fillStyle=r.boss?'#ffd21f':'#f1f3f6';x.font=`900 56px ${F}`;x.fillText(r.boss?'Сорилт давлаа!':r.s===3?'Төгс!':r.s===2?'Гайхалтай!':'Давлаа!',W/2,310);
+  const star=(cx,cy,R,on)=>{x.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,rr=k%2?R*.45:R;x.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr)}x.closePath();x.fillStyle=on?'#f5b301':'transparent';x.fill();x.lineWidth=6;x.strokeStyle=on?'#c98a00':'#2a2f38';x.stroke()};
+  [0,1,2].forEach(k=>star(W/2+(k-1)*120,410,48,k<r.s));
+  // solved board
+  const pz=G.pz,top=490,bot=H-220,cs=Math.min(96,(W-160)/pz.cols,(bot-top)/pz.rows),bw=Math.max(3,cs*.06);
+  const ox=(W-pz.cols*cs)/2,oy=top+(bot-top-pz.rows*cs)/2;
+  x.fillStyle='#d9dde4';pz.cells.forEach(c=>x.fillRect(ox+c.x*cs,oy+c.y*cs,cs+bw,cs+bw));
+  pz.cells.forEach(c=>{
+    const px=ox+c.x*cs+bw,py=oy+c.y*cs+bw,s=cs-bw;
+    x.fillStyle=c.t==='n'&&!c.given?'#1f3a2a':'#181b21';x.fillRect(px,py,s,s);
+    const t=c.t==='o'?SYM[c.op]:c.t==='e'?'=':String(c.v);
+    x.fillStyle=c.t==='n'?(c.given?'#f1f3f6':'#7ee2a8'):'#9aa2ae';
+    x.font=`900 ${s*(t.length<=1?.56:t.length===2?.48:.36)}px ${F}`;x.fillText(t,px+s/2,py+s/2+s*.03);
+  });
+  x.fillStyle='#f1f3f6';x.font=`800 50px ${F}`;
+  x.fillText(`⏱ ${fmt(r.secs)}   ·   алдаа ${r.miss}   ·   сануулга ${r.hints}`,W/2,H-140);
+  x.fillStyle='#ffd21f';x.font=`900 46px ${F}`;x.fillText('Чи чадах уу?',W/2,H-66);
+  return cv.toDataURL('image/jpeg',.88);
+}
+function shareErr(e){
+  const c=e&&e.code;if(c==='CANCELLED')return;
+  toast(c==='RATE_LIMITED'?'Түр хүлээгээд дахин оролдоорой':c==='NOT_AUTHENTICATED'?'Хуваалцахын тулд нэвтэрнэ үү':c==='PERMISSION_DENIED'?'Тоглоом нийтлэгдсэний дараа хуваалцах боломжтой':'Хуваалцаж чадсангүй');
+}
+async function doShare(kind,btn){
+  const u=U(),r=G&&G.res;if(!u||!r)return;btn.disabled=true;
+  try{
+    const path='/level/'+r.n;
+    if(kind==='story'){await u.shareToUsionsStory({image:resultImage(r),text:shareText(r).slice(0,250),path});toast('Story-д нэмэгдлээ')}
+    else if(kind==='feed'){await u.shareToFeed('text',{text:shareText(r),path,...(can2('image')?{image:resultImage(r)}:{})});toast('Пост нийтлэгдлээ')}
+    else{const res=await u.shareLink(path,{text:shareText(r),title:'Тооны сүлжээ №'+r.n});if(res&&res.method==='copy')toast('Холбоос хуулагдлаа')}
+  }catch(e){shareErr(e)}finally{btn.disabled=false}
+}
+const can2=k=>{try{return !!window.Usion.canShareToFeed(k)}catch(e){return false}};
+$('#shStory').onclick=e=>doShare('story',e.currentTarget);
+$('#shFeed').onclick=e=>doShare('feed',e.currentTarget);
+$('#shLink').onclick=e=>doShare('link',e.currentTarget);
+function routePath(p){const m=/^\/level\/(\d+)\/?$/.exec(p||'');const n=m?+m[1]:0;if(n>=1&&n<=99999&&(!G||G.n!==n)){$('#winOv').hidden=true;$('#lvOv').hidden=true;start(n)}}
+(function initUsion(t){try{
+  if(!window.Usion||!window.Usion.init){if(t<60)setTimeout(()=>initUsion(t+1),150);return}
+  window.Usion.init(function(){
+    const first=!window.usionReady;window.usionReady=true;
+    if(!first)return;
+    try{const lp=window.Usion.getLaunchParams&&window.Usion.getLaunchParams();lp&&routePath(lp.path)}catch(e){}
+    try{window.Usion.onHostNavigate&&window.Usion.onHostNavigate(({path})=>routePath(path))}catch(e){}
+    if(G&&G.done)showShare();
+  });
+}catch(e){}})(0);
 }
 </script>
 <script src="https://usions.com/usion-sdk.js" async></script>
-<script>
-(function initUsion(t){try{if(!window.Usion||!window.Usion.init){if(t<40)setTimeout(()=>initUsion(t+1),150);return}window.Usion.init(function(){usionReady=true})}catch(e){}})(0);
-</script>
 </body>
 </html>
