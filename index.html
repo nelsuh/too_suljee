@@ -490,10 +490,11 @@ function hint(){
   if(G.hints<FREE_HINTS){giveHint();return}
   buyHint();
 }
+let usionReady=false;
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
 async function buyHint(){
   const w=window.Usion&&window.Usion.wallet;
-  if(!w||!w.requestPayment||window.parent===window){toast('Төлбөртэй сануулга Usion апп дотор ажиллана');return}
+  if(!w||!w.requestPayment||!(usionReady||window.ReactNativeWebView||window.parent!==window)){toast('Төлбөртэй сануулга Usion апп дотор ажиллана');return}
   const game=G;game.buying=true;refresh();toast('Төлбөр хийж байна…',0);
   try{
     const uid=String((window.Usion.user&&window.Usion.user.getId&&window.Usion.user.getId())||'anon');
@@ -550,7 +551,7 @@ renderHome();
 </script>
 <script src="https://usions.com/usion-sdk.js" async></script>
 <script>
-(function initUsion(t){try{if(!window.Usion||!window.Usion.init){if(t<40)setTimeout(()=>initUsion(t+1),150);return}window.Usion.init(function(){})}catch(e){}})(0);
+(function initUsion(t){try{if(!window.Usion||!window.Usion.init){if(t<40)setTimeout(()=>initUsion(t+1),150);return}window.Usion.init(function(){usionReady=true})}catch(e){}})(0);
 </script>
 </body>
 </html>
