@@ -1,0 +1,4 @@
+too-suljee.g2.usions.com {
+	encode zstd gzip
+	reverse_proxy game-too-suljee:8080
+}

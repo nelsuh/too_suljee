@@ -1,0 +1,56 @@
+# Push to main → build the image → smoke test /health → publish to ghcr.io.
+# The game host pulls :latest by itself within a minute (usion-autodeploy timer),
+# health-checks it and rolls back if it fails. No server key lives in GitHub.
+name: deploy
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: true
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: syntax check
+        run: node --check server.js
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: smoke test the image
+        run: |
+          docker build -t smoke .
+          docker run -d --name smoke -e PORT=8080 -p 8080:8080 smoke
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8080/health && curl -fsS http://127.0.0.1:8080/ | grep -q "Тооны сүлжээ"; then docker rm -f smoke; exit 0; fi
+            sleep 1
+          done
+          docker logs smoke
+          exit 1
+
+      - name: image name
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.IMAGE }}:latest,${{ env.IMAGE }}:${{ github.sha }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
