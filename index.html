@@ -74,7 +74,7 @@ h1{font-size:clamp(38px,10vw,52px);line-height:1.05;margin:0;font-weight:900;tex
 .pad button:active{background:var(--y);border-color:var(--yb);color:#111318}
 .pad .k{font-size:20px;background:var(--soft);border-color:var(--soft)}
 @media(min-width:900px){
-  #game{grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto minmax(0,1fr);column-gap:28px}
+  #game{grid-template-columns:minmax(0,1fr) 360px;grid-template-rows:auto minmax(0,1fr);column-gap:40px;width:100%;max-width:1160px;margin:0 auto}
   .bar{grid-column:1/-1}.side{justify-content:center;max-width:none}
 }
 /* overlays */
@@ -429,7 +429,7 @@ function start(n){
 }
 function layout(){
   if(!G)return;const w=$('#wrap'),pz=G.pz;
-  const cs=Math.max(18,Math.floor(Math.min((w.clientWidth-4)/pz.cols,(w.clientHeight-4)/pz.rows,72)));
+  const cs=Math.max(18,Math.floor(Math.min((w.clientWidth-4)/pz.cols,(w.clientHeight-4)/pz.rows,innerWidth>=900?96:72)));
   G.cs=cs;sizeCells($('#board'),pz,cs);
 }
 const ro=new ResizeObserver(()=>{layout();sizeSample()});ro.observe($('#wrap'));ro.observe($('.sample'));
